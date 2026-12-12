@@ -14,6 +14,7 @@ import {
   Wind,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { resolveApiUrl } from '../../utils/apiBase';
 
 type WeatherIconKey =
   | 'clear-day'
@@ -117,9 +118,9 @@ export function DashboardWeatherWidget() {
     }
     const queryStr = qs.toString() ? `?${qs.toString()}` : '';
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 3000);
+    const timer = window.setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch(`/api/weather/kuningan${queryStr}`, { signal: controller.signal });
+      const res = await fetch(resolveApiUrl(`/api/weather/kuningan${queryStr}`), { signal: controller.signal });
       if (!res.ok) throw new Error('Weather unavailable');
       return (await res.json()) as WeatherPayload;
     } finally {

@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import type { ErpRoleCode, PermissionAction, RolePermissionEntry } from '../src/types/erp';
-import { getDb } from './db';
+import type { ErpRoleCode, PermissionAction, RolePermissionEntry } from '../src/types/erp.js';
+import { getDb } from './db.js';
 
 const SESSION_SECRET =
   process.env.GA_SESSION_SECRET && process.env.GA_SESSION_SECRET.trim().length > 0

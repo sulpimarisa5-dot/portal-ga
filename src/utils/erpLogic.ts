@@ -14,7 +14,7 @@ import {
   type PermissionFlagKey,
   type RolePermissionEntry,
   type SlaRecord,
-} from '../types/erp';
+} from '../types/erp.js';
 
 export function calculateDistance(initialOdometer: number, finalOdometer: number): number {
   if (!Number.isFinite(initialOdometer) || !Number.isFinite(finalOdometer)) return 0;

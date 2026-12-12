@@ -11,7 +11,7 @@ import type {
   HygieneMonthlyFormType,
   VehicleHygieneCategory,
   VehicleHygieneShift,
-} from '../../src/types/erp';
+} from '../../src/types/erp.js';
 import {
   calculateAuditSummary,
   canAccessDashboardSubMenu,
@@ -33,22 +33,22 @@ import {
   normalizeFacilityTourDivisionScope,
   resolveEffectiveUserDivision,
   syncDerivedModulePermissions,
-} from '../../src/utils/erpLogic';
-import { FLEET_HYGIENE_UNITS } from '../../src/utils/vehicleHygieneTemplates';
+} from '../../src/utils/erpLogic.js';
+import { FLEET_HYGIENE_UNITS } from '../../src/utils/vehicleHygieneTemplates.js';
 import {
   getPermissionsForRole,
   requireErpAuth,
   requirePermission,
   signErpToken,
   type ErpAuthRequest,
-} from '../auth';
+} from '../auth.js';
 import {
   getDb,
   hashPassword,
   logActivity,
   syncDashboardWarningListTable,
   verifyPassword,
-} from '../db';
+} from '../db.js';
 
 export const erpCoreRouter = Router();
 

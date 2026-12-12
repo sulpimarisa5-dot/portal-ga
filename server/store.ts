@@ -15,8 +15,8 @@ import type {
   Role,
   SlaRecord,
   VisitorRecord,
-} from '../src/types/ga';
-import { BAGIAN_LIST } from '../src/types/ga';
+} from '../src/types/ga.js';
+import { BAGIAN_LIST } from '../src/types/ga.js';
 
 export interface StoredUser {
   id: string;

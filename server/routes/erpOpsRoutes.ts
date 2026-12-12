@@ -1,19 +1,19 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
-import type { GeneratedReportPayload, ReportCategory } from '../../src/types/erp';
+import type { GeneratedReportPayload, ReportCategory } from '../../src/types/erp.js';
 import {
   calculateDistance,
   calculateNetRevenue,
   deriveSlaStatus,
   getMortuaryMissingFields,
-} from '../../src/utils/erpLogic';
+} from '../../src/utils/erpLogic.js';
 import {
   hasServerModulePermission,
   requireErpAuth,
   requirePermission,
   type ErpAuthRequest,
-} from '../auth';
-import { getDb, logActivity, syncMortuaryWarningRow, syncParkingRevenueLedger } from '../db';
+} from '../auth.js';
+import { getDb, logActivity, syncMortuaryWarningRow, syncParkingRevenueLedger } from '../db.js';
 
 export const erpOpsRouter = Router();
 

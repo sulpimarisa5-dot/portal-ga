@@ -16,6 +16,7 @@ import type {
   SlaRecord,
   VisitorRecord,
 } from '../types/ga';
+import { resolveApiUrl } from './apiBase';
 
 export class ApiError extends Error {
   status: number;
@@ -38,7 +39,7 @@ async function requestJson<T>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(url, { ...options, headers });
+  const response = await fetch(resolveApiUrl(url), { ...options, headers });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = typeof data?.error === 'string' ? data.error : 'Permintaan gagal diproses.';

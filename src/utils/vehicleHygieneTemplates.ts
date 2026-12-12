@@ -1,4 +1,4 @@
-import type { VehicleHygieneCategory, VehicleHygieneCheckState } from '../types/erp';
+import type { VehicleHygieneCategory, VehicleHygieneCheckState } from '../types/erp.js';
 
 export interface FleetUnitMeta {
   plateNumber: string;

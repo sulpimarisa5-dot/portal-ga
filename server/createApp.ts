@@ -11,11 +11,11 @@ import {
   type PatroliRecord,
   type PelaporanRecord,
   type Role,
-} from '../src/types/ga';
+} from '../src/types/ga.js';
 import {
   computeInspectionScore,
   deriveSlaStatus,
-} from '../src/utils/gaLogic';
+} from '../src/utils/gaLogic.js';
 import {
   getPublicSummary,
   hashPassword,
@@ -23,10 +23,10 @@ import {
   saveStore,
   verifyPassword,
   type StoredUser,
-} from './store';
-import { getDb } from './db';
-import { erpCoreRouter } from './routes/erpCoreRoutes';
-import { erpOpsRouter } from './routes/erpOpsRoutes';
+} from './store.js';
+import { getDb } from './db.js';
+import { erpCoreRouter } from './routes/erpCoreRoutes.js';
+import { erpOpsRouter } from './routes/erpOpsRoutes.js';
 
 dotenv.config();
 
@@ -106,10 +106,50 @@ function isValidBagian(val: unknown): val is BagianId {
 }
 
 export function createApiApp(): express.Express {
-  getDb();
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '6mb' }));
+
+  // Optional allowlisted CORS for cross-origin frontend deployments (never wildcard on authenticated APIs)
+  const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS || process.env.VITE_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  if (allowedOrigins.length > 0) {
+    app.use('/api', (req, res, next) => {
+      const origin = typeof req.headers.origin === 'string' ? req.headers.origin.replace(/\/+$/, '') : '';
+      if (origin && allowedOrigins.includes(origin)) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+        res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Requested-With');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      }
+      if (req.method === 'OPTIONS') {
+        res.status(204).end();
+        return;
+      }
+      next();
+    });
+  }
+
+  // Health check endpoint to verify API connectivity on Vercel & Node servers
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      ok: true,
+      runtime: process.env.VERCEL ? 'vercel' : 'node',
+      nodeVersion: process.version,
+    });
+  });
+
+  // Initialize SQLite lazily on first ERP API request (keeps serverless cold start safe)
+  app.use('/api/erp', (_req, _res, next) => {
+    try {
+      getDb();
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
 
   // GA Operations Center ERP API (Relational SQLite + RBAC)
   app.use('/api/erp', erpCoreRouter);

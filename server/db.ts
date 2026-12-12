@@ -3,12 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { ErpRoleCode } from '../src/types/erp';
+import type { ErpRoleCode } from '../src/types/erp.js';
 import {
   getDefaultDashboardAccessRules,
   getDefaultPermissionForRoleModule,
   getMortuaryMissingFields,
-} from '../src/utils/erpLogic';
+} from '../src/utils/erpLogic.js';
 
 const IS_SERVERLESS = Boolean(
   process.env.VERCEL ||

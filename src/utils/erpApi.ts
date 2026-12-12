@@ -56,6 +56,7 @@ import type {
   VehicleUsageRecord,
   VehicleWashScheduleRecord,
 } from '../types/erp';
+import { resolveApiUrl } from './apiBase';
 
 export class ErpApiError extends Error {
   status: number;
@@ -86,7 +87,7 @@ async function req<T>(
       : null;
 
   try {
-    const res = await fetch(url, {
+    const res = await fetch(resolveApiUrl(url), {
       ...options,
       headers,
       signal: options.signal ?? controller.signal,

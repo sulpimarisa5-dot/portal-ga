@@ -6,7 +6,7 @@ import type {
   PelaporanRecord,
   Role,
   SlaRecord,
-} from '../types/ga';
+} from '../types/ga.js';
 
 export interface SlaSummary {
   total: number;
