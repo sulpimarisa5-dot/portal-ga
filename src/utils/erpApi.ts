@@ -119,7 +119,7 @@ export const erpApi = {
       '/api/erp/auth/direct-session',
       { method: 'POST' },
       undefined,
-      6000,
+      15000,
     ),
   getAuthDepartments: () =>
     req<{ departments: Array<{ id: string; code: string; name: string }> }>(
@@ -191,7 +191,7 @@ export const erpApi = {
       params.set('meetingDate', meetingDate);
     }
     const qs = params.toString() ? `?${params.toString()}` : '';
-    return req<ErpDashboardSummary>(`/api/erp/dashboard${qs}`, {}, token, 8000);
+    return req<ErpDashboardSummary>(`/api/erp/dashboard${qs}`, {}, token, 15000);
   },
   createFacilityTour: (
     token: string,

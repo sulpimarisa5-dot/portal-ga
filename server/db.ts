@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { ErpRoleCode } from '../src/types/erp';
@@ -9,7 +10,15 @@ import {
   getMortuaryMissingFields,
 } from '../src/utils/erpLogic';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const IS_SERVERLESS = Boolean(
+  process.env.VERCEL ||
+  process.env.AWS_LAMBDA_FUNCTION_NAME ||
+  process.env.NOW_REGION,
+);
+const BUNDLED_DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = IS_SERVERLESS
+  ? path.join(os.tmpdir(), 'ga-operations-data')
+  : BUNDLED_DATA_DIR;
 const DB_PATH = path.resolve(DATA_DIR, 'ga-operations.db');
 
 let dbInstance: DatabaseSync | null = null;
@@ -61,15 +70,23 @@ function isHealthyDb(db: DatabaseSync): boolean {
   }
 }
 
-function initializeOpenedDb(db: DatabaseSync): void {
+function initializeOpenedDb(db: DatabaseSync, isMemory = false): void {
   db.exec('PRAGMA busy_timeout = 5000;');
   db.exec('PRAGMA foreign_keys = ON;');
-  db.exec('PRAGMA journal_mode = WAL;');
+  if (!isMemory && !IS_SERVERLESS) {
+    try {
+      db.exec('PRAGMA journal_mode = WAL;');
+    } catch {
+      // Fallback to default journal mode if WAL is unsupported
+    }
+  }
   if (!isHealthyDb(db)) {
     try {
       db.exec('PRAGMA foreign_keys = OFF;');
       db.exec('REINDEX;');
-      db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+      if (!isMemory && !IS_SERVERLESS) {
+        db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+      }
       db.exec('PRAGMA foreign_keys = ON;');
     } catch {
       // Handled by caller fallback if still unhealthy
@@ -83,40 +100,71 @@ function initializeOpenedDb(db: DatabaseSync): void {
   ensureDivisionOpsAndAddress(db);
 }
 
-export function getDb(): DatabaseSync {
-  if (dbInstance) return dbInstance;
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  let db = new DatabaseSync(DB_PATH);
+function seedServerlessTmpDbIfPresent(): void {
+  if (!IS_SERVERLESS || fs.existsSync(DB_PATH)) return;
+  const bundledDb = path.resolve(BUNDLED_DATA_DIR, 'ga-operations.db');
+  if (!fs.existsSync(bundledDb)) return;
   try {
-    initializeOpenedDb(db);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    const isCorrupt =
-      msg.toLowerCase().includes('malformed') ||
-      msg.toLowerCase().includes('corrupt') ||
-      (err as { errcode?: number })?.errcode === 11;
-    try {
-      db.close();
-    } catch {
-      // ignore close error
-    }
-    if (!isCorrupt) {
-      throw err;
-    }
-    const stamp = Date.now();
-    for (const suffix of ['', '-wal', '-shm']) {
-      const src = `${DB_PATH}${suffix}`;
+    fs.copyFileSync(bundledDb, DB_PATH);
+    for (const suffix of ['-wal', '-shm']) {
+      const src = `${bundledDb}${suffix}`;
       if (fs.existsSync(src)) {
-        fs.renameSync(src, `${DB_PATH}.corrupt-${stamp}${suffix}`);
+        fs.copyFileSync(src, `${DB_PATH}${suffix}`);
       }
     }
-    db = new DatabaseSync(DB_PATH);
-    initializeOpenedDb(db);
+  } catch {
+    // Ignore copy failures; DB will initialize fresh in /tmp or :memory:
   }
-  dbInstance = db;
-  return db;
+}
+
+export function getDb(): DatabaseSync {
+  if (dbInstance) return dbInstance;
+
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    seedServerlessTmpDbIfPresent();
+
+    let db = new DatabaseSync(DB_PATH);
+    try {
+      initializeOpenedDb(db, false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const isCorrupt =
+        msg.toLowerCase().includes('malformed') ||
+        msg.toLowerCase().includes('corrupt') ||
+        (err as { errcode?: number })?.errcode === 11;
+      try {
+        db.close();
+      } catch {
+        // ignore close error
+      }
+      if (!isCorrupt) {
+        throw err;
+      }
+      const stamp = Date.now();
+      for (const suffix of ['', '-wal', '-shm']) {
+        const src = `${DB_PATH}${suffix}`;
+        if (fs.existsSync(src)) {
+          fs.renameSync(src, `${DB_PATH}.corrupt-${stamp}${suffix}`);
+        }
+      }
+      db = new DatabaseSync(DB_PATH);
+      initializeOpenedDb(db, false);
+    }
+    dbInstance = db;
+    return db;
+  } catch (diskErr) {
+    // On serverless/read-only filesystems, fall back cleanly to an in-memory seeded SQLite DB
+    if (IS_SERVERLESS) {
+      const memDb = new DatabaseSync(':memory:');
+      initializeOpenedDb(memDb, true);
+      dbInstance = memDb;
+      return memDb;
+    }
+    throw diskErr;
+  }
 }
 
 function initSchema(db: DatabaseSync): void {

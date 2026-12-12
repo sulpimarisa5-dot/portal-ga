@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type {
   AsetRecord,
@@ -41,8 +42,17 @@ export interface StoreState {
   budget: BudgetRecord[];
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const IS_SERVERLESS = Boolean(
+  process.env.VERCEL ||
+  process.env.AWS_LAMBDA_FUNCTION_NAME ||
+  process.env.NOW_REGION,
+);
+const BUNDLED_DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = IS_SERVERLESS
+  ? path.join(os.tmpdir(), 'ga-operations-data')
+  : BUNDLED_DATA_DIR;
 const STORE_PATH = path.resolve(DATA_DIR, 'ga-store.json');
+let memoryFallbackState: StoreState | null = null;
 
 export function hashPassword(password: string, saltHex?: string): { hash: string; salt: string } {
   const salt = saltHex ?? crypto.randomBytes(16).toString('hex');
@@ -629,29 +639,47 @@ function createInitialState(): StoreState {
 }
 
 export function loadStore(): StoreState {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(STORE_PATH)) {
-    const initial = createInitialState();
-    fs.writeFileSync(STORE_PATH, JSON.stringify(initial, null, 2), 'utf-8');
-    return initial;
+  if (memoryFallbackState && IS_SERVERLESS) {
+    return memoryFallbackState;
   }
   try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    if (IS_SERVERLESS && !fs.existsSync(STORE_PATH)) {
+      const bundledStore = path.resolve(BUNDLED_DATA_DIR, 'ga-store.json');
+      if (fs.existsSync(bundledStore)) {
+        fs.copyFileSync(bundledStore, STORE_PATH);
+      }
+    }
+    if (!fs.existsSync(STORE_PATH)) {
+      const initial = createInitialState();
+      fs.writeFileSync(STORE_PATH, JSON.stringify(initial, null, 2), 'utf-8');
+      memoryFallbackState = initial;
+      return initial;
+    }
     const raw = fs.readFileSync(STORE_PATH, 'utf-8');
-    return JSON.parse(raw) as StoreState;
+    const parsed = JSON.parse(raw) as StoreState;
+    memoryFallbackState = parsed;
+    return parsed;
   } catch {
-    const fallback = createInitialState();
-    fs.writeFileSync(STORE_PATH, JSON.stringify(fallback, null, 2), 'utf-8');
-    return fallback;
+    if (!memoryFallbackState) {
+      memoryFallbackState = createInitialState();
+    }
+    return memoryFallbackState;
   }
 }
 
 export function saveStore(state: StoreState): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  memoryFallbackState = state;
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(STORE_PATH, JSON.stringify(state, null, 2), 'utf-8');
+  } catch {
+    // Keep in-memory state when running on read-only serverless filesystems
   }
-  fs.writeFileSync(STORE_PATH, JSON.stringify(state, null, 2), 'utf-8');
 }
 
 export function getPublicSummary(state: StoreState): PublicPortalSummary {

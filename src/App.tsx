@@ -398,17 +398,10 @@ export default function App() {
         resolvedTarget ?? resolveDefaultDashboardMenu(newUser.roleCode, newUser.id, dashboardAccessRules, newPerms),
       );
       if (newToken) {
-        erpApi
-          .getDashboardAccessRules(newToken)
-          .then((res) => {
-            setDashboardAccessRules(res.rules);
-            if (!resolvedTarget) {
-              setActiveMenu(resolveDefaultDashboardMenu(newUser.roleCode, newUser.id, res.rules, newPerms));
-            }
-          })
-          .catch(() => {});
-        loadDashboard(newToken, dateFrom, dateTo, meetingDate);
-        loadMasterData(newToken);
+        // Sequence dashboard first (which also returns dashboardAccessRules) to avoid serverless cold-start fan-out
+        void loadDashboard(newToken, dateFrom, dateTo, meetingDate).finally(() => {
+          void loadMasterData(newToken);
+        });
       } else {
         setDashboardData(createEmptyDashboardSummary(meetingDate));
       }
@@ -424,7 +417,7 @@ export default function App() {
       try {
         res = await erpApi.getDirectSession();
       } catch {
-        await new Promise((resolve) => window.setTimeout(resolve, 500));
+        await new Promise((resolve) => window.setTimeout(resolve, 600));
         res = await erpApi.getDirectSession();
       }
       handleAuthenticated(res.token, res.user, res.permissions);
@@ -432,18 +425,19 @@ export default function App() {
       setDirectSessionError(
         err instanceof Error
           ? err.message
-          : 'Gagal memuat data dashboard. Silakan coba muat ulang.',
+          : 'Gagal terhubung ke server API. Menampilkan dashboard dalam mode lokal.',
       );
+      setDashboardData((prev) => prev ?? createEmptyDashboardSummary(meetingDate));
     } finally {
       setDirectSessionLoading(false);
     }
-  }, [handleAuthenticated]);
+  }, [handleAuthenticated, meetingDate]);
 
   useEffect(() => {
-    if (!token) {
+    if (!token && !directSessionError) {
       void startDirectSession();
     }
-  }, [token, startDirectSession]);
+  }, [token, directSessionError, startDirectSession]);
 
   const handleOpenPortalFmsga = () => {
     setSurface('portal');
@@ -567,17 +561,43 @@ export default function App() {
       if (directSessionLoading) {
         return <ModuleLoadingFallback label="Memuat Dashboard GA Operations..." />;
       }
+      if (activeMenu.startsWith('dashboard')) {
+        return (
+          <DashboardModule
+            subMenu={activeMenu === 'dashboard-warning-list' ? 'dashboard' : (activeMenu as DashboardSubMenuId)}
+            data={dashboardData ?? createEmptyDashboardSummary(meetingDate)}
+            loading={false}
+            token=""
+            userId={activeUser.id}
+            roleCode={activeUser.roleCode}
+            permissions={permissions}
+            divisionScope={activeUser.divisionScope}
+            subDivisionScope={activeUser.subDivisionScope}
+            userName={activeUser.name}
+            dashboardAccessRules={dashboardAccessRules}
+            transportShift={transportMonitorShift}
+            onChangeTransportShift={setTransportMonitorShift}
+            selectedChecklistVehicle={selectedChecklistVehicle}
+            onSelectChecklistVehicle={setSelectedChecklistVehicle}
+            onNavigate={handleSelectMenu}
+            onBack={handleNavigateBack}
+            onRefreshDashboard={async () => {
+              await startDirectSession();
+            }}
+          />
+        );
+      }
       return (
         <div className="glass-raised rounded-2xl p-6 max-w-md mx-auto text-center space-y-3">
           <p className="text-xs font-semibold text-red-600 dark:text-red-400">
-            {directSessionError || 'Koneksi ke server belum tersedia.'}
+            {directSessionError || 'Koneksi ke server API belum tersedia untuk modul ini.'}
           </p>
           <button
             type="button"
             onClick={() => void startDirectSession()}
             className="btn-ocean px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
           >
-            Muat Ulang Dashboard
+            Hubungkan Ulang Server
           </button>
         </div>
       );
@@ -984,6 +1004,23 @@ export default function App() {
         />
 
         <main className="flex-1 p-4 lg:p-6 overflow-x-hidden space-y-4">
+          {directSessionError && !token && !directSessionLoading && (
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-amber-950 dark:text-amber-100">
+                <span className="font-bold">Koneksi server API sedang tidak tersedia.</span>{' '}
+                <span className="text-amber-800 dark:text-amber-300">
+                  Menampilkan tampilan dashboard lokal ({directSessionError}).
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void startDirectSession()}
+                className="btn-ocean px-3 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer shrink-0"
+              >
+                Hubungkan Ulang
+              </button>
+            </div>
+          )}
           {(() => {
             const parkingTabs: Array<{ id: ErpMenuId; label: string; visible: boolean; activeFor: ErpMenuId[] }> = [
               { id: 'parking-cards', label: 'Kartu Parkir', visible: checkAccess('parking-cards'), activeFor: ['parking-cards'] },
