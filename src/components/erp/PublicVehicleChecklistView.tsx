@@ -5,7 +5,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Image as ImageIcon,
-  LogIn,
+  LayoutDashboard,
   QrCode,
   RefreshCw,
   ShieldCheck,
@@ -193,7 +193,7 @@ export function PublicVehicleChecklistView({
               </div>
               <div className="text-[11px] text-white/85 flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                <span>Mode Viewer · Scan Barcode Kartu Kendaraan (Tanpa Login Portal · Baca Saja)</span>
+                <span>Mode Viewer · Scan Barcode Kartu Kendaraan (Baca Saja)</span>
               </div>
             </div>
           </div>
@@ -203,8 +203,8 @@ export function PublicVehicleChecklistView({
             onClick={onRequestLogin}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#0B2C5F] hover:bg-sky-50 text-xs font-extrabold shadow-sm transition-colors shrink-0"
           >
-            <LogIn className="w-3.5 h-3.5" />
-            Masuk GA Operations
+            <LayoutDashboard className="w-3.5 h-3.5" />
+            Buka Dashboard GA
           </button>
         </div>
       </header>

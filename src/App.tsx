@@ -4,7 +4,6 @@
  */
 
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { ErpLoginView } from './components/erp/ErpLoginView';
 import { ErpSidebar } from './components/erp/ErpSidebar';
 import { ErpTopBar, type DateRangePreset } from './components/erp/ErpTopBar';
 import { DashboardModule } from './components/erp/modules/DashboardModule';
@@ -13,7 +12,6 @@ import type {
   DashboardAccessRules,
   DashboardSubMenuId,
   DepartmentRecord,
-  ErpAuthStatus,
   ErpDashboardSummary,
   ErpMenuId,
   ErpUser,
@@ -280,7 +278,21 @@ function resolvePresetDates(preset: DateRangePreset): { from: string; to: string
   return { from: '', to: '' };
 }
 
-const BYPASS_LOGIN_TEMPORARILY = true;
+const SHELL_FALLBACK_USER: ErpUser = {
+  id: 'usr-env-superadmin',
+  name: 'Super Admin GA',
+  email: 'superadmin.ga@mayapada.co.id',
+  employeeId: 'GA-001',
+  roleId: 'role-super-admin',
+  roleCode: 'SUPER_ADMIN',
+  roleName: 'Super Admin',
+  departmentId: 'dept-ga',
+  departmentName: 'General Affairs',
+  divisionScope: 'Semua Bagian',
+  subDivisionScope: 'Seluruh Sub-Bagian',
+  status: 'Aktif',
+  createdAt: '',
+};
 
 export default function App() {
   const [surface, setSurface] = useState<'erp' | 'portal'>('erp');
@@ -295,13 +307,11 @@ export default function App() {
     getCurrentTransportationShift(),
   );
 
-  // In-memory ERP auth session (never persisted in localStorage)
-  const [authStatus, setAuthStatus] = useState<ErpAuthStatus | null>(null);
+  // In-memory ERP session (automatically initialized from server without a login screen)
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<ErpUser | null>(null);
   const [permissions, setPermissions] = useState<RolePermissionEntry[]>([]);
-  const [recoveryKeyBanner, setRecoveryKeyBanner] = useState<string | null>(null);
-  const [directSessionLoading, setDirectSessionLoading] = useState(BYPASS_LOGIN_TEMPORARILY);
+  const [directSessionLoading, setDirectSessionLoading] = useState(true);
   const [directSessionError, setDirectSessionError] = useState<string | null>(null);
 
   const [activeMenu, setActiveMenu] = useState<ErpMenuId>('dashboard');
@@ -332,31 +342,6 @@ export default function App() {
     if (isDark) root.classList.add('dark');
     else root.classList.remove('dark');
   }, [isDark]);
-
-  const refreshAuthStatus = useCallback(async () => {
-    let timerId: number | null = null;
-    try {
-      const timeoutGuard = new Promise<null>((resolve) => {
-        timerId = window.setTimeout(() => resolve(null), 2000);
-      });
-      const status = await Promise.race([erpApi.getAuthStatus(), timeoutGuard]);
-      if (status) {
-        setAuthStatus(status);
-      }
-    } catch {
-      // Fallback cleanly without blocking login UI
-    } finally {
-      if (timerId !== null) {
-        window.clearTimeout(timerId);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!BYPASS_LOGIN_TEMPORARILY) {
-      void refreshAuthStatus();
-    }
-  }, [refreshAuthStatus]);
 
   const loadMasterData = useCallback(async (authToken: string) => {
     try {
@@ -401,7 +386,6 @@ export default function App() {
       newToken: string,
       newUser: ErpUser,
       newPerms: RolePermissionEntry[],
-      recoveryKey?: string,
       targetMenu?: ErpMenuId,
     ) => {
       const qrTarget = resolveQrMenuFromLocation();
@@ -409,7 +393,6 @@ export default function App() {
       setToken(newToken);
       setUser(newUser);
       setPermissions(newPerms);
-      setRecoveryKeyBanner(recoveryKey ?? null);
       setSurface('erp');
       setActiveMenu(
         resolvedTarget ?? resolveDefaultDashboardMenu(newUser.roleCode, newUser.id, dashboardAccessRules, newPerms),
@@ -437,13 +420,19 @@ export default function App() {
     setDirectSessionLoading(true);
     setDirectSessionError(null);
     try {
-      const res = await erpApi.getDirectSession();
+      let res;
+      try {
+        res = await erpApi.getDirectSession();
+      } catch {
+        await new Promise((resolve) => window.setTimeout(resolve, 500));
+        res = await erpApi.getDirectSession();
+      }
       handleAuthenticated(res.token, res.user, res.permissions);
     } catch (err) {
       setDirectSessionError(
         err instanceof Error
           ? err.message
-          : 'Gagal memuat sesi dashboard portal. Silakan coba muat ulang.',
+          : 'Gagal memuat data dashboard. Silakan coba muat ulang.',
       );
     } finally {
       setDirectSessionLoading(false);
@@ -451,22 +440,10 @@ export default function App() {
   }, [handleAuthenticated]);
 
   useEffect(() => {
-    if (BYPASS_LOGIN_TEMPORARILY && !token) {
+    if (!token) {
       void startDirectSession();
     }
   }, [token, startDirectSession]);
-
-  const handleLogout = () => {
-    setToken(null);
-    setUser(null);
-    setPermissions([]);
-    setRecoveryKeyBanner(null);
-    setDashboardData(null);
-    setDashboardAccessRules(getDefaultDashboardAccessRules());
-    setActiveMenu('dashboard');
-    setMenuHistory([]);
-    refreshAuthStatus();
-  };
 
   const handleOpenPortalFmsga = () => {
     setSurface('portal');
@@ -528,7 +505,7 @@ export default function App() {
     handleSelectMenu('dashboard-operational-checklist');
   };
 
-  // Legacy Portal FMSGA view when requested from Login or Sidebar footer
+  // Legacy Portal FMSGA view when requested from Sidebar footer
   if (surface === 'portal') {
     return (
       <div className="min-h-screen bg-[#F4F6FA] dark:bg-[#060D1A] text-slate-900 dark:text-slate-100">
@@ -539,7 +516,7 @@ export default function App() {
             onClick={() => setSurface('erp')}
             className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white"
           >
-            {token ? 'Kembali ke GA Operations' : 'Masuk ke GA Operations'}
+            Kembali ke GA Operations
           </button>
         </div>
         <Suspense fallback={<ModuleLoadingFallback label="Memuat Portal Publik FMSGA..." />}>
@@ -562,7 +539,7 @@ export default function App() {
     );
   }
 
-  // Public Barcode / QR Scan View for Vehicle Operational & Hygiene Checklists (Tanpa Login)
+  // Public Barcode / QR Scan View for Vehicle Operational & Hygiene Checklists
   if (publicQrTarget) {
     return (
       <Suspense fallback={<ModuleLoadingFallback label="Memuat Ceklist Kendaraan..." />}>
@@ -577,68 +554,34 @@ export default function App() {
     );
   }
 
-  if (!token || !user) {
-    if (BYPASS_LOGIN_TEMPORARILY) {
+  const activeUser = user ?? SHELL_FALLBACK_USER;
+
+  const checkAccess = (moduleKey: string) =>
+    hasModulePermission(activeUser.roleCode, permissions, moduleKey, 'view');
+
+  const checkGranularAccess = (moduleKey: string, fallbackKey?: string) =>
+    hasGranularModulePermission(activeUser.roleCode, permissions, moduleKey, 'view', fallbackKey);
+
+  const renderActiveModule = () => {
+    if (!token || !user) {
+      if (directSessionLoading) {
+        return <ModuleLoadingFallback label="Memuat Dashboard GA Operations..." />;
+      }
       return (
-        <div className="min-h-screen glass-canvas flex items-center justify-center p-6">
-          <div className="glass-raised rounded-3xl p-8 max-w-md w-full text-center space-y-4">
-            <div className="mx-auto w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center p-2">
-              <img
-                src="/assets/aistudio/logo_mayapada_684a4f40.png"
-                alt="Mayapada Hospital Kuningan"
-                className="h-9 w-auto object-contain"
-              />
-            </div>
-            <div className="space-y-1">
-              <h1 className="text-base font-bold text-[#0D3B7A] dark:text-white">
-                GA Operations · Mayapada Hospital Kuningan
-              </h1>
-              {directSessionLoading ? (
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Membuka Dashboard Portal GA Operations...
-                </p>
-              ) : (
-                <p className="text-xs text-red-600 dark:text-red-400">
-                  {directSessionError || 'Koneksi ke server belum tersedia.'}
-                </p>
-              )}
-            </div>
-            {directSessionLoading ? (
-              <div className="flex justify-center pt-1">
-                <div className="w-6 h-6 rounded-full border-2 border-[#1D63B8] border-t-[#1FA34B] animate-spin" />
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void startDirectSession()}
-                className="btn-ocean px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-              >
-                Muat Ulang Dashboard
-              </button>
-            )}
-          </div>
+        <div className="glass-raised rounded-2xl p-6 max-w-md mx-auto text-center space-y-3">
+          <p className="text-xs font-semibold text-red-600 dark:text-red-400">
+            {directSessionError || 'Koneksi ke server belum tersedia.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => void startDirectSession()}
+            className="btn-ocean px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+          >
+            Muat Ulang Dashboard
+          </button>
         </div>
       );
     }
-
-    return (
-      <ErpLoginView
-        authStatus={authStatus}
-        onAuthenticated={handleAuthenticated}
-        onOpenPortalFmsga={handleOpenPortalFmsga}
-        onOpenPublicVehicleChecklist={() => setPublicQrTarget({ initialTab: 'operational' })}
-        onRefreshAuthStatus={refreshAuthStatus}
-      />
-    );
-  }
-
-  const checkAccess = (moduleKey: string) =>
-    hasModulePermission(user.roleCode, permissions, moduleKey, 'view');
-
-  const checkGranularAccess = (moduleKey: string, fallbackKey?: string) =>
-    hasGranularModulePermission(user.roleCode, permissions, moduleKey, 'view', fallbackKey);
-
-  const renderActiveModule = () => {
     switch (activeMenu) {
       case 'dashboard':
       case 'dashboard-rapor-kendaraan':
@@ -1015,16 +958,14 @@ export default function App() {
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
-        user={user}
-        userId={user.id}
-        roleCode={user.roleCode}
+        user={activeUser}
+        userId={activeUser.id}
+        roleCode={activeUser.roleCode}
         permissions={permissions}
-        divisionScope={user.divisionScope}
-        subDivisionScope={user.subDivisionScope}
+        divisionScope={activeUser.divisionScope}
+        subDivisionScope={activeUser.subDivisionScope}
         dashboardAccessRules={dashboardAccessRules}
         onOpenPortalFmsga={handleOpenPortalFmsga}
-        onLogout={handleLogout}
-        hideLogout={BYPASS_LOGIN_TEMPORARILY}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
@@ -1043,33 +984,6 @@ export default function App() {
         />
 
         <main className="flex-1 p-4 lg:p-6 overflow-x-hidden space-y-4">
-          {recoveryKeyBanner && (
-            <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs text-amber-950 dark:text-amber-100 space-y-0.5">
-                <p className="font-bold">
-                  Simpan Kode Pemulihan Darurat Super Admin Anda
-                </p>
-                <p className="text-[11px] text-amber-800 dark:text-amber-300">
-                  Gunakan kode ini pada menu &ldquo;Lupa Akun Super Admin?&rdquo; di halaman login jika suatu saat Anda lupa Nama Pengguna atau Pin Super Admin.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <span
-                  data-testid="superadmin-recovery-key"
-                  className="px-3.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 font-mono text-sm font-bold tracking-wider text-amber-900 dark:text-amber-200"
-                >
-                  {recoveryKeyBanner}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setRecoveryKeyBanner(null)}
-                  className="px-2.5 py-1.5 rounded-lg border border-amber-300 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
-                >
-                  Sudah Disimpan
-                </button>
-              </div>
-            </div>
-          )}
           {(() => {
             const parkingTabs: Array<{ id: ErpMenuId; label: string; visible: boolean; activeFor: ErpMenuId[] }> = [
               { id: 'parking-cards', label: 'Kartu Parkir', visible: checkAccess('parking-cards'), activeFor: ['parking-cards'] },
@@ -1141,7 +1055,7 @@ export default function App() {
               {
                 id: 'database-worksheet',
                 label: 'Database Terhubung',
-                visible: user.roleCode === 'SUPER_ADMIN',
+                visible: activeUser.roleCode === 'SUPER_ADMIN',
                 activeFor: ['database-worksheet'],
               },
             ];

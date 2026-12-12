@@ -13,7 +13,6 @@ import {
   FileText,
   IdCard,
   LayoutDashboard,
-  LogOut,
   Mail,
   Package,
   ParkingSquare,
@@ -59,8 +58,6 @@ interface ErpSidebarProps {
   subDivisionScope?: string | null;
   dashboardAccessRules?: DashboardAccessRules;
   onOpenPortalFmsga: () => void;
-  onLogout: () => void;
-  hideLogout?: boolean;
 }
 
 interface MainNavItem {
@@ -303,8 +300,6 @@ export function ErpSidebar({
   subDivisionScope,
   dashboardAccessRules,
   onOpenPortalFmsga,
-  onLogout,
-  hideLogout = false,
 }: ErpSidebarProps) {
   const [logoFailed, setLogoFailed] = useState(false);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
@@ -493,20 +488,6 @@ export function ErpSidebar({
             >
               <UserCircle2 className="w-6 h-6 text-[#1D63B8]" />
             </button>
-            {!hideLogout && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onLogout();
-                }}
-                title="Keluar"
-                aria-label="Keluar dari aplikasi"
-                className="w-9 h-8 rounded-xl bg-white/10 hover:bg-red-500/85 border border-white/15 hover:border-red-400/60 text-slate-200 hover:text-white inline-flex items-center justify-center transition-all duration-150 cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-              </button>
-            )}
           </div>
         ) : (
           <div className="rounded-2xl p-2 bg-gradient-to-br from-white/16 via-[#1D63B8]/18 to-[#0D3B7A]/40 backdrop-blur-xl border border-white/22 shadow-[0_12px_30px_-10px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.26)] flex items-center justify-between gap-2">
@@ -530,22 +511,6 @@ export function ErpSidebar({
                 </div>
               </div>
             </button>
-
-            {/* Tombol Keluar di sisi kanan kartu profil */}
-            {!hideLogout && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onLogout();
-                }}
-                aria-label="Keluar dari akun"
-                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-white/12 hover:bg-red-500/90 border border-white/20 hover:border-red-300/60 text-[11px] font-semibold text-white shadow-sm transition-all duration-150 shrink-0 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
-              >
-                <LogOut className="w-3.5 h-3.5 shrink-0" />
-                <span>Keluar</span>
-              </button>
-            )}
           </div>
         )}
       </div>
@@ -702,19 +667,6 @@ export function ErpSidebar({
               >
                 Tutup
               </button>
-              {!hideLogout && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAccountModalOpen(false);
-                    onLogout();
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#0D3B7A] to-[#1D63B8] hover:from-red-600 hover:to-red-700 text-xs font-semibold text-white shadow-sm transition-all duration-150 cursor-pointer whitespace-nowrap"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Keluar</span>
-                </button>
-              )}
             </div>
           </div>
         </div>

@@ -3,7 +3,6 @@ import {
   Building2,
   CalendarClock,
   CloudSun,
-  Lock,
   Megaphone,
   ShieldCheck,
   Wrench,
@@ -73,8 +72,8 @@ export function PortalFmsgaView({
               onClick={onOpenGaPortal}
               className="px-4 py-2 rounded-lg text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white transition-colors inline-flex items-center gap-1.5"
             >
-              <Lock className="w-4 h-4" />
-              <span>Masuk Portal GA</span>
+              <span>Buka Dashboard GA</span>
+              <ArrowUpRight className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -130,8 +129,8 @@ export function PortalFmsgaView({
               onClick={onOpenGaPortal}
               className="px-4 py-2 rounded-lg text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white transition-colors inline-flex items-center gap-1.5"
             >
-              <Lock className="w-4 h-4" />
-              <span>Masuk Portal GA</span>
+              <span>Buka Dashboard GA</span>
+              <ArrowUpRight className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -197,7 +196,6 @@ export function PortalFmsgaView({
               onClick={onOpenGaPortal}
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold bg-sky-500/25 hover:bg-sky-500/35 text-white border border-sky-400/40 transition-colors whitespace-nowrap shrink-0"
             >
-              <Lock className="w-3.5 h-3.5" />
               <span>Navigasi GA</span>
               <ArrowUpRight className="w-4 h-4" />
             </button>
@@ -245,7 +243,7 @@ export function PortalFmsgaView({
             Akses Cepat Sistem Divisi FMSGA
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Portal GA dilengkapi autentikasi akun Admin & PIC Bagian sebelum masuk ke dasbor
+            Akses langsung ke dasbor operasional FMS, General Affairs, dan K3L
           </p>
         </div>
 
@@ -297,8 +295,8 @@ export function PortalFmsgaView({
                       onClick={onOpenGaPortal}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition-colors whitespace-nowrap shrink-0"
                     >
-                      <Lock className="w-3.5 h-3.5" />
-                      <span>Masuk Portal GA</span>
+                      <span>Buka Dashboard GA</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
                     </button>
                   ) : (
                     <button
@@ -419,8 +417,8 @@ export function PortalFmsgaView({
             onClick={onOpenGaPortal}
             className="w-full py-2.5 px-4 rounded-lg text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white transition-colors inline-flex items-center justify-center gap-2"
           >
-            <Lock className="w-4 h-4" />
-            <span>Masuk Akun Divisi GA</span>
+            <span>Buka Dashboard GA</span>
+            <ArrowUpRight className="w-4 h-4" />
           </button>
         </div>
       </section>
